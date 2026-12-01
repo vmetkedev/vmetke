@@ -12,6 +12,8 @@ import { ArrowLeft, Check, CheckCheck, Heart, Send, X } from "lucide-react";
 import { useAuth } from "@/entities/session";
 import { AppLayout } from "@/widgets/layout";
 import { Avatar } from "@/shared/ui/Avatar";
+import { EmojiPicker } from "@/shared/ui/EmojiPicker";
+import { insertAtCursor } from "@/shared/lib/insertAtCursor";
 import { ConversationMenu } from "./ConversationMenu";
 import { DeleteConversationModal } from "./DeleteConversationModal";
 import { ForwardModal } from "./ForwardModal";
@@ -448,6 +450,24 @@ function Thread({
       e.preventDefault();
       handleSend();
     }
+  };
+
+  const handleEmoji = (emoji: string) => {
+    const el = inputRef.current;
+    const r = insertAtCursor(
+      text,
+      emoji,
+      el?.selectionStart ?? text.length,
+      el?.selectionEnd ?? text.length,
+      MAX_MESSAGE,
+    );
+    if (!r) return;
+    setText(r.value);
+    if (!editing && !blockedByMe) notifyTyping();
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(r.cursor, r.cursor);
+    });
   };
 
   const handleDeleteMessage = async (id: number, scope: DeleteScope) => {
@@ -991,6 +1011,7 @@ function Thread({
               placeholder="Напишите сообщение..."
               className="flex-1 resize-none max-h-32 border dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
+            <EmojiPicker onSelect={handleEmoji} />
             <button
               onClick={handleSend}
               disabled={sending || !text.trim()}

@@ -1,8 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { EmojiPicker } from "@/shared/ui/EmojiPicker";
+import { insertAtCursor } from "@/shared/lib/insertAtCursor";
 import { Link, useNavigate } from "react-router";
 import { Heart, Trash2, Flag } from "lucide-react";
 import { ReportDialog } from "@/features/report";
-import { fetchComments, createComment, deleteComment, likeComment, unlikeComment, type Comment } from "../api/comment";
+import {
+  fetchComments,
+  createComment,
+  deleteComment,
+  likeComment,
+  unlikeComment,
+  type Comment,
+} from "../api/comment";
 import { useAuth } from "@/entities/session";
 import { Avatar } from "@/shared/ui/Avatar";
 import { useMarkdownHtml } from "@/shared/lib/useMarkdownHtml";
@@ -69,8 +78,14 @@ export function PostComments({
     const apply = (liked: boolean) =>
       setComments((prev) =>
         prev.map((x) =>
-          x.id === c.id ? { ...x, isLikedByMe: liked, likesCount: x.likesCount + (liked ? 1 : -1) } : x
-        )
+          x.id === c.id
+            ? {
+                ...x,
+                isLikedByMe: liked,
+                likesCount: x.likesCount + (liked ? 1 : -1),
+              }
+            : x,
+        ),
       );
 
     setPendingLikes((s) => new Set(s).add(c.id));
@@ -89,17 +104,43 @@ export function PostComments({
     }
   };
 
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleEmoji = (emoji: string) => {
+    const el = inputRef.current;
+    const r = insertAtCursor(
+      newComment,
+      emoji,
+      el?.selectionStart ?? newComment.length,
+      el?.selectionEnd ?? newComment.length,
+    );
+    if (!r) return;
+    setNewComment(r.value);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(r.cursor, r.cursor);
+    });
+  };
+
   return (
-    <div id="comments" className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow space-y-3 scroll-mt-20">
+    <div
+      id="comments"
+      className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow space-y-3 scroll-mt-20"
+    >
       <h3 className="text-sm font-medium dark:text-gray-100">Комментарии</h3>
       {loading ? (
         <p className="text-xs text-gray-400 dark:text-gray-500">Загрузка...</p>
       ) : comments.length === 0 ? (
-        <p className="text-xs text-gray-400 dark:text-gray-500">Пока нет комментариев.</p>
+        <p className="text-xs text-gray-400 dark:text-gray-500">
+          Пока нет комментариев.
+        </p>
       ) : (
         <div className="space-y-2">
           {comments.map((c) => (
-            <div key={c.id} className="flex items-start justify-between text-sm group">
+            <div
+              key={c.id}
+              className="flex items-start justify-between text-sm group"
+            >
               <div className="flex items-start gap-2">
                 <Avatar
                   username={c.author.username}
@@ -108,7 +149,10 @@ export function PostComments({
                   size="sm"
                 />
                 <div className="min-w-0">
-                  <Link to={`/u/${c.author.username}`} className="font-medium hover:underline dark:text-gray-100">
+                  <Link
+                    to={`/u/${c.author.username}`}
+                    className="font-medium hover:underline dark:text-gray-100"
+                  >
                     {c.author.displayName || c.author.username}
                   </Link>
                   <CommentBody content={c.content} />
@@ -116,12 +160,19 @@ export function PostComments({
                     <button
                       onClick={() => handleToggleLike(c)}
                       disabled={pendingLikes.has(c.id)}
-                      aria-label={c.isLikedByMe ? "Убрать лайк" : "Поставить лайк"}
+                      aria-label={
+                        c.isLikedByMe ? "Убрать лайк" : "Поставить лайк"
+                      }
                       className={`flex items-center gap-1 text-xs ${
-                        c.isLikedByMe ? "text-red-500" : "text-gray-400 dark:text-gray-500 hover:text-red-400"
+                        c.isLikedByMe
+                          ? "text-red-500"
+                          : "text-gray-400 dark:text-gray-500 hover:text-red-400"
                       } disabled:opacity-50`}
                     >
-                      <Heart size={13} fill={c.isLikedByMe ? "currentColor" : "none"} />
+                      <Heart
+                        size={13}
+                        fill={c.isLikedByMe ? "currentColor" : "none"}
+                      />
                       {c.likesCount > 0 && c.likesCount}
                     </button>
                   </div>
@@ -146,18 +197,22 @@ export function PostComments({
                   <Flag size={13} />
                 </button>
               )}
-
             </div>
           ))}
         </div>
       )}
       <form onSubmit={handleSubmit} className="flex gap-2 pt-2 border-t">
         <input
+          ref={inputRef}
           type="text"
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
           placeholder="Написать комментарий..."
           className="flex-1 border dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded px-2 py-1.5 text-sm mt-2"
+        />
+        <EmojiPicker
+          onSelect={handleEmoji}
+          className="mt-2 flex items-center"
         />
         <button
           type="submit"
@@ -169,9 +224,12 @@ export function PostComments({
       </form>
 
       {reportingId && (
-        <ReportDialog targetType="comment" targetId={reportingId} onClose={() => setReportingId(null)} />
+        <ReportDialog
+          targetType="comment"
+          targetId={reportingId}
+          onClose={() => setReportingId(null)}
+        />
       )}
-
     </div>
   );
 }
